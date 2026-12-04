@@ -2,28 +2,28 @@
 class Infra < Formula
   desc "Command-line client for Infrasutra"
   homepage "https://infrasutra.com"
-  version "0.3.4"
+  version "0.3.5"
   license :cannot_represent
 
   on_macos do
     on_arm do
-      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.4/infra_0.3.4_darwin_arm64.tar.gz"
-      sha256 "1c7c8105d0d621d0b1d5dd327bc99f0c212c15b1a0686e985277e40f1e3876ec"
+      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_darwin_arm64.tar.gz"
+      sha256 "f5069866655592907c0beec59f61cd7f2195184dbd6ff36f1a4729130a53a207"
     end
     on_intel do
-      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.4/infra_0.3.4_darwin_amd64.tar.gz"
-      sha256 "4fbd2abf30e7f3366c2f21a97c81cfd3c7e390765fb187b8638db65422b75ec4"
+      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_darwin_amd64.tar.gz"
+      sha256 "24458ba75a924a991ea1ffa1040d41ad2a6e21d29509cedeffe3ae823a04a4e1"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.4/infra_0.3.4_linux_arm64.tar.gz"
-      sha256 "0ba9fb2a2d6d81374623178e2f93a85c94d6d5ad02d8b5b6822d1742f3a70d24"
+      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_linux_arm64.tar.gz"
+      sha256 "b97d7e05631af0b1f7e38729167f39b06f37d396f17678a81818bb21e6316e3a"
     end
     on_intel do
-      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.4/infra_0.3.4_linux_amd64.tar.gz"
-      sha256 "c1c1531dac2ed75857f47a273363cfda5f53934b625ae60fd934bcad2a3f2209"
+      url "https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_linux_amd64.tar.gz"
+      sha256 "8f952e55816f1f801afb0669ac9d8479b8bbe924b8b7b293dcc20f7bdebca3f3"
     end
   end
 

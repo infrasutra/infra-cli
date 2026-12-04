@@ -23,6 +23,25 @@ It finds Claude Code and Codex on this machine and sets them up for every
 project, writing nothing into the current folder. Run it once, from anywhere. It
 follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME` if you set them.
 
+It installs two skills:
+
+| Skill | What it is for |
+|-------|----------------|
+| `infrasutra` | Deploying and debugging: Dockerfiles, monorepos, full-stack apps with a database |
+| `infrasutra-delivery` | Running a project from Workspace: read the brief and the client, write the spec, plan tasks, build, deploy, report |
+
+The second one works through your Workspace, so connect it once:
+
+```sh
+infra connect workspace
+```
+
+That adds Workspace to Claude Code and Codex on this machine. You sign in with
+your own Workspace account, and the agent can do what your role allows and your
+workspace admin has left on under Admin, AI apps. It can never delete anything.
+Then ask for the work in plain words, for example "build the Himal Bakery
+ordering app from its brief in Workspace and deploy it".
+
 Cursor, Cline, Windsurf and the rest only read project files, so the command above
 does nothing for them, and fails on a machine with neither Claude Code nor Codex.
 For those agents, or to commit the guidance so your team gets it, run this in the
@@ -33,9 +52,10 @@ infra skill install --project
 ```
 
 It works out which agents the project is set up for and writes the right thing
-for each — the skill tree for Claude Code, `AGENTS.md` for Codex and everything
-else that reads it, a rules file for Cursor, Cline or Windsurf. Nothing
-configured yet? It writes `AGENTS.md`, which nearly every agent reads.
+for each — the skills for Claude Code, the skills plus `AGENTS.md` for Codex,
+`AGENTS.md` for everything else that reads it, a rules file for Cursor, Cline or
+Windsurf. Nothing configured yet? It writes `AGENTS.md`, which nearly every
+agent reads.
 
 ```sh
 infra skill list              # what would be set up, on this machine and in this folder
@@ -58,7 +78,7 @@ flags an older CLI does not have:
 
 ```sh
 infra skill install --refresh
-infra skill install --refresh --ref v0.2.0   # a specific published version
+infra skill install --refresh --ref <branch>   # another published branch
 ```
 
 If the download fails it falls back to the embedded copy rather than leaving
@@ -68,15 +88,20 @@ you with nothing.
 
 | Agent | By default | With `--project` |
 |-------|------------|------------------|
-| Claude Code | `~/.claude/skills/infrasutra/` | `.claude/skills/infrasutra/` |
-| Codex | `~/.codex/AGENTS.md` | `AGENTS.md` |
+| Claude Code | `~/.claude/skills/infrasutra/` and `infrasutra-delivery/` | `.claude/skills/`, both skills |
+| Codex | `~/.codex/skills/`, both skills, and `~/.codex/AGENTS.md` | `.agents/skills/`, both skills, and `AGENTS.md` |
 | Cursor | — | `.cursor/rules/infrasutra.mdc` (alwaysApply) |
 | Cline | — | `.clinerules` — file or directory, whichever you have |
 | Windsurf | — | `.windsurf/rules/infrasutra.md` |
 | Anything else | — | `AGENTS.md` |
 
 With `CLAUDE_CONFIG_DIR` or `CODEX_HOME` set, the default goes to
-`$CLAUDE_CONFIG_DIR/skills/infrasutra/` and `$CODEX_HOME/AGENTS.md` instead.
+`$CLAUDE_CONFIG_DIR/skills/` and to `$CODEX_HOME/skills/` and
+`$CODEX_HOME/AGENTS.md` instead.
+
+Cursor, Cline, Windsurf and plain `AGENTS.md` get the short deploy guidance
+only. The delivery skill needs an agent that loads skills and can reach
+Workspace, which today means Claude Code and Codex.
 
 `AGENTS.md` is an open specification stewarded by the Linux Foundation and read
 by Claude Code, Codex, Cursor, Aider, Copilot, Gemini CLI, Continue, Windsurf,

@@ -149,13 +149,30 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+COPY default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-# The platform sets $PORT; nginx must be told, or it sits on 80 and the health
-# check never passes.
-RUN sed -i 's/listen  *80;/listen 8080;/' /etc/nginx/conf.d/default.conf
+ENV PORT=8080
 EXPOSE 8080
 ```
+
+`default.conf.template`, next to the Dockerfile:
+
+```nginx
+server {
+    listen ${PORT};
+    root /usr/share/nginx/html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+The unprivileged image runs as a non-root user and fills `${PORT}` in when the
+container starts. `try_files` sends unknown paths to `index.html`; without it a
+single-page app answers 404 when someone reloads a deep link. A site that calls
+an API in the same project adds one `location /api/` block: see `fullstack.md`.
 
 Client-side env vars (`VITE_*`, `NEXT_PUBLIC_*`) are baked at **build** time.
 Set them as build args, or enable env injection at build on the service — a

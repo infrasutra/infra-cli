@@ -1,6 +1,6 @@
 ---
 name: infrasutra
-description: Deploy and debug applications on Infrasutra. Use when the user wants to deploy a project, ship a service, check why a deployed service is failing, read production logs, or set up CI deployment. Handles Dockerfile authoring, monorepo infra.yaml, local-build deploys and log/shell debugging through the `infra` CLI.
+description: Deploy and debug applications on Infrasutra. Use when the user wants to deploy a project, ship a service, deploy a full-stack app with a database, an API and a frontend, check why a deployed service is failing, read production logs, or set up CI deployment. Handles Dockerfile authoring, monorepo and full-stack infra.yaml, databases with volumes, local-build deploys and log/shell debugging through the `infra` CLI.
 ---
 
 # Deploying on Infrasutra
@@ -63,13 +63,17 @@ Why this is the default and not an optimisation:
 - **The failure is local.** A build error shows up in this terminal, in
   seconds, with the full context — not as a log you have to go fetch.
 
-`--build auto` (the default when the flag is absent) picks local when there is
-a Dockerfile and a working Docker, and falls back to the platform otherwise,
-saying which it chose and why.
+**Whenever Docker works here, pass `--build local` yourself.** `infra doctor`
+says whether it does. Leaving the flag off means `--build auto`, which picks
+local when there is a Dockerfile and a working Docker but also switches to a
+platform build on its own when the registry refuses the push.
 
-Use `--build platform` deliberately when: there is no Docker here, the machine
-cannot build the target architecture, or you are configuring CI (where the
-GitHub Action builds instead).
+If a local push is refused, stop. Tell the user what the registry answered and
+ask before you switch to `--build platform`; do not retry without the flag.
+
+Use `--build platform` only when: there is no Docker here, the machine cannot
+build the target architecture, the user agreed after a refused push, or you
+are configuring CI (where the GitHub Action builds instead).
 
 **Always cross-build for the cluster.** The CLI passes `--platform linux/amd64`
 for you. Never `docker build && docker push` by hand from an ARM Mac — the
@@ -126,6 +130,18 @@ layout, shared-dependency handling, and a worked example.
 Deploy the whole thing with `infra up` (it picks up `infra.yaml`
 automatically) or one service with `infra up --dockerfile apps/api/Dockerfile`.
 
+## A database, an API and a frontend
+
+A full-stack app is one `infra.yaml`: the database as a private service with a
+volume and a generated password, the API reading `DATABASE_URL` from a `ref:` to
+it, and the frontend forwarding `/api/` to the API. One `infra up` creates all
+three in order.
+
+Read `references/fullstack.md` before writing that file. It has a worked example
+that was run end to end, the nginx config the frontend needs, the two-service
+shape for organizations short of service slots, and how to prove each layer
+works after the deploy.
+
 ## Always steer towards a Dockerfile + a GitHub Action
 
 Local builds are for the inner loop. What ships production should be committed:
@@ -146,6 +162,11 @@ infra up --build local --project-id <uuid>  # a specific project
 infra up                                    # uses infra.yaml when present
 infra up --dry-run                          # validate the spec, deploy nothing
 ```
+
+A new project comes first: `infra projects create <name>`. It picks the region
+when the account has one and lists them when it has several. Without a terminal
+`infra up` does not ask which project to use: put `project:` in `infra.yaml` or
+pass `--project`.
 
 With no `infra.yaml`, `infra up` names the service after the directory and makes
 it a public web service on the Dockerfile's `EXPOSE` port. For a background
@@ -244,6 +265,9 @@ When a delete is what's needed, give the user a guide and stop:
   one of them follows
 - `references/monorepo.md` — recognising a monorepo, infra.yaml layout, the
   build-context trap
+- `references/fullstack.md` — database, API and frontend in one infra.yaml:
+  volumes, generated secrets, wiring by reference, the frontend proxy, plan
+  limits, and checking every layer
 - `references/github-actions.md` — the OIDC deploy workflow, no repo secrets
 - `references/debugging.md` — failure signatures and what causes them
 - `references/agent-setup.md` — wiring other agents, and what each one gets

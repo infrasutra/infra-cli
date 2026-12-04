@@ -139,7 +139,8 @@ infra up --build local --dockerfile apps/api/Dockerfile
 ## Deploy order
 
 `pre_deploy` gates a rollout, so migrations belong on the service that owns the
-schema, not in a separate one-shot service. There is no cross-service ordering
-in the spec: if the worker must not start before the API's migration lands, run
-the migration as the API's `pre_deploy` and let the worker retry its
-connection, which it should do anyway.
+schema, not in a separate one-shot service. The first deploy starts a service
+after the ones its environment refers to (`ref:`, `from:` or `${service.KEY}`),
+and that is the only ordering there is. If the worker must not start before the
+API's migration lands, run the migration as the API's `pre_deploy` and let the
+worker retry its connection, which it should do anyway.
