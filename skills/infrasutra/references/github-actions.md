@@ -124,5 +124,5 @@ app:
 
 ```sh
 infra services get api
-infra logs --service api --follow
+infra logs --service api --since 10m
 ```

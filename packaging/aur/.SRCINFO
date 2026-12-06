@@ -1,6 +1,6 @@
 pkgbase = infra-bin
 	pkgdesc = Command-line client for Infrasutra
-	pkgver = 0.3.5
+	pkgver = 0.3.6
 	pkgrel = 1
 	url = https://infrasutra.com
 	arch = x86_64
@@ -9,9 +9,9 @@ pkgbase = infra-bin
 	provides = infra
 	conflicts = infra
 	options = !strip
-	source_x86_64 = infra-0.3.5-x86_64.tar.gz::https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_linux_amd64.tar.gz
-	sha256sums_x86_64 = 8f952e55816f1f801afb0669ac9d8479b8bbe924b8b7b293dcc20f7bdebca3f3
-	source_aarch64 = infra-0.3.5-aarch64.tar.gz::https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_linux_arm64.tar.gz
-	sha256sums_aarch64 = b97d7e05631af0b1f7e38729167f39b06f37d396f17678a81818bb21e6316e3a
+	source_x86_64 = infra-0.3.6-x86_64.tar.gz::https://github.com/infrasutra/infra-cli/releases/download/v0.3.6/infra_0.3.6_linux_amd64.tar.gz
+	sha256sums_x86_64 = 959b763ba59b07d3c5645bd3d7565b7508f8a96a154efc760dd796c497e887d8
+	source_aarch64 = infra-0.3.6-aarch64.tar.gz::https://github.com/infrasutra/infra-cli/releases/download/v0.3.6/infra_0.3.6_linux_arm64.tar.gz
+	sha256sums_aarch64 = 1bc289d5cdc36aa9af48d4004e768d154eadd4a0a869210dbf1990ba9a10580f
 
 pkgname = infra-bin

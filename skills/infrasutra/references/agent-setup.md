@@ -157,10 +157,15 @@ Each context keeps its own login, so a second account never replaces the first:
 ```sh
 infra auth login --context work   # sign in; the first context you create is the default
 infra ctx list                    # who each context is signed in as
-infra ctx use work                # change the default
+infra ctx                         # pick the default from a list
+infra ctx work                    # change the default; infra ctx - goes back
+infra projects use shop           # the context's default project; infra stages use prod for the stage
 infra ctx pin work                # always use it in this folder; saved in your config, not the repo
 infra up --context work           # one command; INFRA_CONTEXT does the same for a shell
 ```
+
+Agents pass `--context`, `--project` and `--stage` on each command instead of
+changing these defaults, because other terminals rely on them.
 
 ## Checking the wiring
 

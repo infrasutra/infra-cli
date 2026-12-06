@@ -1,6 +1,6 @@
 ---
 name: infrasutra
-description: Deploy and debug applications on Infrasutra. Use when the user wants to deploy a project, ship a service, deploy a full-stack app with a database, an API and a frontend, check why a deployed service is failing, read production logs, or set up CI deployment. Handles Dockerfile authoring, monorepo and full-stack infra.yaml, databases with volumes, local-build deploys and log/shell debugging through the `infra` CLI.
+description: Deploy, operate and debug applications on Infrasutra through the `infra` CLI. Use when the user wants to deploy a project, ship a service or a new version, deploy a full-stack app with a database, an API and a frontend, roll back a bad release, restart, scale, stop or start a service, manage environment variables and secrets, check why a deployed service is failing, read production logs, work out which account, org, project or stage a command will act on, or set up CI deployment. Handles Dockerfile authoring, monorepo and full-stack infra.yaml, databases with volumes, local-build deploys and log/shell debugging.
 ---
 
 # Deploying on Infrasutra
@@ -13,40 +13,67 @@ curl -fsSL https://infrasutra.com/public/cli/install.sh | sh
 infra auth login
 ```
 
-## More than one account
+## Which account, org, project and stage
 
 One machine can hold several sign-ins. Each context is one account on one
 Infrasutra deployment, with its own login and its own default org, project and
-stage. **Before anything that changes a service, run `infra whoami`.** If the
-account or org isn't the one the user meant, stop and ask.
+stage. **Before anything that changes a service, run `infra whoami` and
+`infra ctx current`.** If the account, org, project or stage isn't the one the
+user meant, stop and ask.
 
 ```sh
 infra whoami                        # the context, email and org this folder uses
-infra ctx list                      # every context, and who it is signed in as
-infra up --context work             # use a context for one command
-INFRA_CONTEXT=work infra up         # the same, for a whole shell or script
+infra ctx current -o json           # the context in use, and what chose it
+infra ctx list                      # every context, its account and default project and stage
 infra orgs list                     # the orgs this login can work in
-infra orgs switch acme              # change org; it stays changed for this context
 ```
+
+Choose per command, never by changing a default:
+
+```sh
+infra up --context work                             # one command on another account
+INFRA_CONTEXT=work infra status                     # the same, for a whole shell or script
+infra services list --project shop --stage prod     # another project and stage
+```
+
+`INFRA_PROJECT` and `INFRA_STAGE` set the project and stage for a whole shell.
+For `infra up`, a `stage:` in `infra.yaml` wins over `--stage` and `INFRA_STAGE`,
+while `--project` wins over `project:`. With no stage anywhere, `infra up`
+deploys to stage `dev`.
 
 Which context a command uses: `--context`, then `INFRA_CONTEXT`, then a folder pin,
 then the default. A name that doesn't exist is an error, so a typo can't deploy
 somewhere else. If `--org` or `INFRA_ORG` names an org other than the active one,
 the command stops and says to run `infra orgs switch`.
 
-For the user to run, because they change what later commands do:
+These change what every later command does, in every terminal and agent on the
+machine, so they are the user's to run. Suggest them when the user wants a new
+default; don't run them yourself:
 
 ```sh
+infra ctx                           # pick the default from a list
+infra ctx work                      # make work the default; infra ctx - goes back
+infra projects use shop             # the context's default project
+infra stages use prod               # the context's default stage
+infra ctx pin work                  # always use it in this folder and those inside it
+infra orgs switch acme              # change the org this login works in
 infra auth login --context work     # add an account; prints a code to approve in a browser
 infra auth login --context work --org acme
-infra ctx use work                  # change the default
-infra ctx pin work                  # always use it in this folder and those inside it
 ```
 
-Prefer `--context` on the command over changing the default: another terminal or
-agent may be relying on it. Sign-in is the user's: give them the command and the
-code, and never paste a token. `INFRA_TOKEN` overrides every saved login and its
-saved org.
+Sign-in is the user's: give them the command and the code, and never paste a
+token. `INFRA_TOKEN` overrides every saved login and its saved org.
+
+## You have no terminal
+
+Your commands run without one. When a command can't tell which service, project
+or context you mean, it prints the choices and fails instead of opening a picker:
+read the list and pass the name. `infra ctx` on its own prints the list of
+contexts. Never fake a terminal to get past a prompt: the prompts that remain are
+the ones that need a person.
+
+`references/commands.md` lists every command and says which ones you may run,
+which change something, and which are the user's.
 
 ## The rule that matters most: build locally, deploy the image
 
@@ -74,6 +101,15 @@ ask before you switch to `--build platform`; do not retry without the flag.
 Use `--build platform` only when: there is no Docker here, the machine cannot
 build the target architecture, the user agreed after a refused push, or you
 are configuring CI (where the GitHub Action builds instead).
+
+A platform build in a folder with a git remote builds the branch as pushed, not
+your local changes; `--upload` sends the folder instead. On a GitHub remote, the
+first platform deploy also turns on deploy-on-push for that branch. Tell the user
+both before you run it.
+
+The first local build on a machine mints a registry key, which needs the owner
+role. Anyone else needs an owner to run it once, or `INFRA_REGISTRY_TOKEN` set
+to an existing access key.
 
 **Always cross-build for the cluster.** The CLI passes `--platform linux/amd64`
 for you. Never `docker build && docker push` by hand from an ARM Mac — the
@@ -128,7 +164,10 @@ Dockerfile, and a Dockerfile per service. See `references/monorepo.md` for the
 layout, shared-dependency handling, and a worked example.
 
 Deploy the whole thing with `infra up` (it picks up `infra.yaml`
-automatically) or one service with `infra up --dockerfile apps/api/Dockerfile`.
+automatically). To redeploy one service, give `infra up` a spec that lists only
+that service, saved next to `infra.yaml` so `build.context: .` still means the
+repo root: `infra up infra.api.yaml`. `--dockerfile` is ignored when an
+`infra.yaml` is present.
 
 ## A database, an API and a frontend
 
@@ -176,16 +215,24 @@ Dockerfile has several targets: without it, the last stage is what gets deployed
 Services with a `build:` block in `infra.yaml` are built here and pushed, using
 its `target`, `context`, `dockerfile` and `args`.
 
-Running `infra up` again updates an existing service in place. It gets the new
-version and keeps its ports, env, resources and domains, so change those with
-`infra env set` or in the dashboard, not by editing `infra.yaml`.
+Running `infra up` again updates an existing service in place: only its image
+changes. Ports, env, resources and domains stay as they are, and editing them in
+`infra.yaml` changes nothing for a service that exists. Change variables with
+`infra env set` and then `infra services restart`; change the rest in the
+dashboard.
 
-`infra up` streams the deploy. When it returns, confirm the service is actually
-serving — a green deploy is not a working app.
+`infra up` waits for the build and the deploy, and exits non-zero if either
+fails. The deploy can take up to 10 minutes, and a platform build much longer.
+If your command timeout is shorter, pass `--watch=false` and poll
+`infra services get <name> -o json` until `status` is `running` or `failed`.
+Stopping `infra up` stops only the watching, so don't run it again to retry.
+When it returns, confirm the service is actually serving — a green deploy is not
+a working app.
 
 ## Debugging a failing service
 
-Start with `infra status`: it lists every service with the reason behind anything
+Start with `infra status`: it lists the services in the context's default project
+and stage (every service when there is none), with the reason behind anything
 failing. If a deploy can't start at all, `infra doctor` checks the API, the
 sign-in and Docker, and prints the fix for each problem.
 
@@ -193,11 +240,18 @@ Work in this order; stop as soon as the cause is clear.
 
 ```sh
 infra services list -o json      # what exists, and its status
-infra services get <name>        # status_reason/title/message explain a failure
-infra logs <name> --follow
-infra ssh <name>                 # a shell in the running container
-infra builds list <name>             # build history, if the build failed
+infra services get <name> -o json   # status_reason, status_title, status_message, status_hint
+infra logs <name> --since 30m    # what the app said; logs survive a crash
+infra builds list <name>         # build history, if the build failed
 ```
+
+The platform's own explanation of a failure is only in the JSON of
+`infra services get`. For a look inside the container, ask the user to run
+`infra ssh <name>`: it is an interactive shell and needs their terminal.
+
+`infra logs --follow` streams until it is stopped, so a command that uses it
+never returns. Read a window with `--since` or `--tail` instead, and follow only
+when the user is watching or the command has a timeout.
 
 `infra` with no arguments opens a dashboard over everything, with `l` logs,
 `s` shell, `r` restart on the selected service.
@@ -205,19 +259,65 @@ infra builds list <name>             # build history, if the build failed
 `references/debugging.md` maps the common failure signatures — crash loops,
 `exec format error`, port mismatches, missing env vars — to their cause.
 
-Use `-o json` whenever you are going to parse the result. Human tables are for
-humans.
+## Operating a running service
+
+```sh
+infra services restart <name>                       # redeploy the current image with the current env
+infra services scale <name> --replicas 3            # more or fewer copies
+infra down <name>                                   # stop; keeps configuration, env and volumes
+infra services start <name>                         # start it again
+infra deployments list --service <name>             # VERSION, image and status, newest first
+infra deployments rollback --service <name> --to-version 7
+infra open <name> --url-only                        # its public URL, to check it answers
+```
+
+These change what the service's users see. Run one when the user asked for that
+outcome, name the service, project and context you are acting on, and check the
+result afterwards with `infra services get <name> -o json` and a request to its
+URL. None of them waits for the service to settle: poll until `status` is the
+one you expect.
+
+Pick the smallest fix that matches the cause:
+
+- **A bad release**: roll back, then fix forward with `infra up`. Rollback
+  redeploys an earlier image with no new build. It keeps the service's current
+  env and settings, so it does not undo a variable change. Pass `--to-version`
+  with a VERSION from `infra deployments list`; only the last five successful
+  versions qualify. Without it, rollback takes the newest successful deployment
+  before the current one, which after a restart can be the same image, and a
+  second rollback returns to the release you just left.
+- **A stuck process, or a variable you changed**: restart. It is a full deploy of
+  the same image with the current variables, so `pre_deploy` hooks such as
+  migrations run again.
+- **A wrong image**: redeploy with `infra up`. A restart runs the same image again.
+- **It must stop for now**: `infra down <name>`. Always name the service: a bare
+  `infra down` stops every service in `infra.yaml`. Never delete to stop a service.
+
+Use `-o json` on list, get and status commands whenever you are going to parse
+the result. Commands that act, and `infra logs`, print text whatever you pass.
 
 ## Environment variables
 
 ```sh
-infra env list <name>
+infra env list <name>                                   # secret values stay masked
 infra env set --service <name> KEY=value
+infra env set --service <name> --secret API_KEY=value   # stored as a secret
+infra env import --service <name> --file .env.production --secret
+infra services restart <name>                           # variables take effect at the next deploy
 ```
 
 Secrets belong here, never in the Dockerfile or the image. If you spot a
 credential baked into a Dockerfile, say so — it is readable by anyone who can
 pull the image.
+
+Setting a variable does not redeploy the service: run `infra services restart`
+afterwards. `infra env list` masks only values stored as secrets; plain values
+print in full, so store credentials with `--secret`.
+
+`infra env list --show-values` and `infra env export` print secret values. Run
+them only when the user asks for a value, or pipe the value straight into another
+command, and keep it out of the conversation and the repository. In
+`infra env export`, `-o` names an output file, not a format.
 
 ## What not to do
 
@@ -261,6 +361,8 @@ When a delete is what's needed, give the user a guide and stop:
 
 ## Reference files
 
+- `references/commands.md` — every command, and whether you run it, it changes
+  something, or it is the user's
 - `references/dockerfiles.md` — per-stack templates, and the four rules every
   one of them follows
 - `references/monorepo.md` — recognising a monorepo, infra.yaml layout, the

@@ -130,11 +130,16 @@ replicas: 2
 ## Local builds with a monorepo
 
 `infra up` reads `infra.yaml` and builds each service against its own context
-and Dockerfile. For one service in isolation:
+and Dockerfile. To redeploy one service, write a spec that lists only that
+service and save it next to `infra.yaml`, so `build.context: .` still means the
+repo root:
 
 ```sh
-infra up --build local --dockerfile apps/api/Dockerfile
+infra up --build local infra.api.yaml
 ```
+
+`--dockerfile` is ignored when an `infra.yaml` is present, and without one the
+service takes the current folder's name.
 
 ## Deploy order
 

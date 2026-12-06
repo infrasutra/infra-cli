@@ -13,13 +13,14 @@ for it and are usually the whole answer.
 
 ```sh
 infra services list -o json          # what exists and what state it is in
-infra services get <name>            # why, in the platform's words
-infra logs --service <name> --follow # what the app itself said
+infra services get <name> -o json    # why, in the platform's words (only in JSON)
+infra logs --service <name> --since 30m  # what the app itself said
 infra builds list --service <name>   # if it never got as far as running
-infra ssh <name>                     # a shell inside the running container
 ```
 
-Stop at the first step that explains it.
+Stop at the first step that explains it. A look inside the container needs
+`infra ssh <name>`, an interactive shell: ask the user to run it and paste what
+you need.
 
 ## Signatures
 
@@ -29,11 +30,8 @@ The image was built for the wrong architecture — almost always an arm64 Mac
 pushing its native build. The cluster runs amd64.
 
 `infra up --build local` passes `--platform linux/amd64` for you. If the image
-came from a hand-rolled `docker build`, rebuild it:
-
-```sh
-docker buildx build --platform linux/amd64 -t <image> --push .
-```
+came from a hand-rolled `docker build`, redeploy with `infra up --build local`
+instead. Never push to the platform registry by hand.
 
 ### Deploy goes green, then the service never becomes ready
 
@@ -44,12 +42,16 @@ The app is not listening where the platform is looking.
 - Listening on `127.0.0.1` is invisible from outside the container. Bind
   `0.0.0.0`.
 
+Check what the image listens on locally first:
+
 ```sh
-infra ssh <name>
-# inside:
-env | grep PORT
-netstat -ltn 2>/dev/null || ss -ltn
+docker run -d --rm --name port-check -e PORT=8080 -p 8080:8080 <image>
+curl -sS localhost:8080/
+docker stop port-check
 ```
+
+If it only fails on the platform, ask the user to run `infra ssh <name>` and,
+inside it, `env | grep PORT` and `ss -ltn`, then paste the output.
 
 ### Container exits immediately, no logs
 
@@ -75,7 +77,8 @@ Environment variables are not carried from your machine:
 
 ```sh
 infra env list --service <name>
-infra env set --service <name> DATABASE_URL=...
+infra env set --service <name> --secret DATABASE_URL=...
+infra services restart <name>      # a variable takes effect at the next deploy
 ```
 
 Client-side variables (`VITE_*`, `NEXT_PUBLIC_*`) are baked at **build** time —
@@ -91,10 +94,10 @@ Usually context or cache:
 - A file only in your working tree — untracked, or ignored — that the build
   needs.
 
-Reproduce with a clean context:
+Reproduce with exactly what is committed:
 
 ```sh
-git stash -u && docker build --no-cache --platform linux/amd64 . ; git stash pop
+git archive --format=tar HEAD | docker build --no-cache --platform linux/amd64 -t clean-check -
 ```
 
 ### Out of memory
@@ -107,16 +110,18 @@ what the process actually needs — a JVM or a Next build wants far more than th
 infra services get <name> -o json | jq '{cpu_millicores, memory_mb}'
 ```
 
-Raise it in `infra.yaml` (`memory: 1024`) and redeploy.
+`memory:` in `infra.yaml` applies only when the service is created; `infra up`
+won't change it for a service that exists. Ask the user to raise it in the
+dashboard.
 
 ## Reading logs well
 
 ```sh
-infra logs --service <name> --follow
 infra logs --service <name> --since 1h
 infra logs --service <name> --filter error
 infra logs --service <name> --tail 200
-infra logs --service api,worker --follow     # several at once
+infra logs --service api,worker --since 15m  # several at once
+infra logs --service <name> --follow         # streams until stopped: only with a timeout or a person watching
 ```
 
 Logs survive a crash — a container that died seconds ago still has its output.
@@ -134,10 +139,13 @@ its output is gone.
 
 ## When you have changed something
 
-Redeploy rather than restart: a restart runs the same image again, which fixes
-nothing if the image is the problem.
+A new image needs a redeploy: a restart runs the same image again. A changed
+variable needs a restart, which redeploys the current image with the current
+env. If the last release broke it, roll back first and fix forward after.
 
 ```sh
-infra up --build local     # new image
-infra services restart <name>   # same image, fresh container
+infra up --build local                                     # new image
+infra services restart <name>                              # same image, current env, hooks run again
+infra deployments list --service <name>                    # find the VERSION that worked
+infra deployments rollback --service <name> --to-version <n>   # that image again, no build
 ```

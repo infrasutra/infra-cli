@@ -1,12 +1,12 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Command-line client for Infrasutra",
   "homepage": "https://infrasutra.com",
   "license": "Proprietary",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/infrasutra/infra-cli/releases/download/v0.3.5/infra_0.3.5_windows_amd64.zip",
-      "hash": "a009a6a012cbc947598a74bc6c4897371906329cf53b41cd75374973f78a499e"
+      "url": "https://github.com/infrasutra/infra-cli/releases/download/v0.3.6/infra_0.3.6_windows_amd64.zip",
+      "hash": "dedff50518d9bd16ab5e0a96e75f10440e3824c8381d682cb8699fbb031dbfeb"
     }
   },
   "bin": "infra.exe",
